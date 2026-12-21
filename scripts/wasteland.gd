@@ -296,7 +296,4 @@ func signal_hint() -> String:
 	for trader: Trader in traders:
 		if trader.hidden and trader.position.distance_to(state.position) < 11:
 			return "Weak radio signal   •   Search nearby for a trader"
-	for node: Supply in supplies:
-		if node.visible and node.position.distance_to(state.position) < Gear.REACH[state.equipped]:
-			return "[LMB]   Gather " + State.ITEMS[RESOURCES[node.kind]].to_lower()
-	return ""
+	return game.combat.gather_hint()

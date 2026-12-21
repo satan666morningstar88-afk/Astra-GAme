@@ -109,7 +109,13 @@ func test_combat() -> void:
 	var total := 0
 	for i: int in 40:
 		total += hound.tick(.016, game.field.obstacles)
-	assert(total == 14 and hound.position.distance_to(state.position) < 1)
+	assert(
+		(
+			total == 14
+			and hound.position.distance_to(state.position) > 1
+			and hound.position.distance_to(state.position) < 1.36
+		)
+	)
 	blight.position = hero.position + Vector3.RIGHT * 5
 	blight.tick(.016, game.field.obstacles)
 	blight.tick(.73, game.field.obstacles)

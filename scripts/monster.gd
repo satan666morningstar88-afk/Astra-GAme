@@ -36,8 +36,6 @@ var recovery: float = 0
 var target: Vector3
 var warning: MeshInstance3D
 var body: Node3D
-var health_tag: Label3D
-var tag_height := 0.0
 var ring: MeshInstance3D
 var projectile: MeshInstance3D
 var flash := StandardMaterial3D.new()
@@ -55,10 +53,6 @@ func set_up(world: Node, index: int, location: Vector3, species: int) -> void:
 	home = location
 	position = home
 	body = game.model(self, MODELS[kind], Vector3.ZERO)
-	health_tag = game.tag(self, "", 2.2 if kind == 0 else 2.95)
-	health_tag.modulate = Color("ff9b78")
-	health_tag.font_size = 39
-	tag_height = health_tag.position.y
 	flash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flash.albedo_color = Color(1, .86, .63, 0)
@@ -136,12 +130,13 @@ func resolve_attack(delta: float, limit: float, obstacles: Array[Rect2]) -> int:
 	windup = maxf(0, windup - delta)
 	var progress_ratio: float = 1.0 - windup / WINDUP[kind]
 	ring.scale = Vector3.ONE * maxf(.04, progress_ratio)
-	health_tag.text = "%s    %d" % [ACTION[kind], hp]
-	health_tag.modulate = COLORS[kind]
 	match kind:
 		HOUND, BOAR:
 			if progress_ratio > .58:
-				advance(target, 19, delta, limit, obstacles)
+				var stop := 1.14 if kind == HOUND else 1.51
+				var gap := position.distance_to(target)
+				if gap > stop:
+					advance(target, 19, minf(delta, (gap - stop) / 19), limit, obstacles)
 				body.position.y = (
 					(.08 if kind == BOAR else .72) * sin(PI * (progress_ratio - .58) / .42)
 				)
@@ -158,7 +153,6 @@ func resolve_attack(delta: float, limit: float, obstacles: Array[Rect2]) -> int:
 			body.position.y = .58 * sin(PI * progress_ratio)
 		BRUTE:
 			body.position.y = .86 * sin(progress_ratio * PI)
-	health_tag.position.y = tag_height + body.position.y
 	if windup > 0:
 		return 0
 	warning.hide()
@@ -178,7 +172,6 @@ func retreat() -> void:
 	windup = 0
 	warning.hide()
 	body.position.y = 0
-	health_tag.hide()
 
 
 func advance(
@@ -224,6 +217,11 @@ func tick(delta: float, obstacles: Array[Rect2]) -> int:
 	recovery -= delta
 	var distance := hero.distance_to(position)
 	var safe := state.safe() or state.driving
+	if not safe and distance < 1.08 and windup <= 0:
+		var old := rotation.y
+		var escape := (position - hero).normalized() if distance > .01 else -basis.z
+		advance(hero + escape * 1.14, 6, delta, state.radius() + .72, obstacles)
+		rotation.y = old
 	var hunting := not safe and distance < (11.5 if night else 8.0)
 	var limit := 0.0 if state.driving else state.radius() + .72
 	keep_clear()
@@ -235,13 +233,7 @@ func tick(delta: float, obstacles: Array[Rect2]) -> int:
 		var patrol := home + Vector3(sin(angle), 0, cos(angle)) * 1.65
 		advance(patrol, 2.2 if position.distance_to(home) > 2 else 1.0, delta, limit, obstacles)
 		return 0
-	health_tag.visible = true
-	health_tag.position.y = tag_height
-	health_tag.modulate = Color("ffae93")
-	health_tag.text = "%s    %d" % [NAMES[kind], hp]
 	if stunned > 0:
-		health_tag.text = "STUN    %d" % hp
-		health_tag.modulate = Color("8afeef")
 		body.rotation.z = sin(stunned * 26) * .17
 		return 0
 	if windup > 0:

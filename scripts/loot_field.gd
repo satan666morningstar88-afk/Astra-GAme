@@ -176,7 +176,7 @@ func take(drop: Gear.Drop) -> void:
 
 
 func equip(weapon: int) -> void:
-	if game.combat.charge > 0 or game.combat.swing > 0:
+	if game.combat.charge > 0 or game.combat.swing > 0 or game.combat.backswing > 0:
 		game.hud.notice("Finish the swing before switching")
 		return
 	if state.driving or weapon not in state.weapons or weapon == state.equipped:

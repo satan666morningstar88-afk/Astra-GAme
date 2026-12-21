@@ -18,11 +18,15 @@ func _initialize() -> void:
 	state = game.state
 	game.set_physics_process(false)
 	test_view()
-	if passed != 1:
+	test_shield()
+	test_harvest()
+	if passed != 3:
 		await game.quit_game()
 		quit(1)
 		return
-	print("PASS: perspective, mouse look, menu focus, save and cab view")
+	print(
+		"PASS: first person, save, menus, cab, block, parry, bash, stamina and directed harvesting"
+	)
 	game.quit_game()
 
 
@@ -52,4 +56,84 @@ func test_view() -> void:
 	assert(game.camera.position.y > 2.0 and not game.caravan.body.visible)
 	game.toggle_caravan()
 	assert(not game.hands.dashboard.visible and game.hands.grip.visible)
+	passed += 1
+
+
+func test_harvest() -> void:
+	var fight := game.combat
+	fight.reset()
+	var hero := game.player
+	hero.position = Vector3(12, 0, 0)
+	state.position = hero.position
+	hero.pitch = -.27
+	hero.rotation.y = PI / 2
+	var node := game.field.supplies[0]
+	node.position = hero.position + Vector3.RIGHT * 1.8
+	var enemy := game.field.monsters[2]
+	enemy.position = node.position
+	enemy.hp = 31
+	assert(fight.gather_hint().is_empty())
+	fight.strike()
+	assert(node.hp == 2 and enemy.hp == 21)
+	enemy.position = hero.position + Vector3.LEFT * 2
+	assert(fight.gather_hint().contains("timber"))
+	fight.strike()
+	assert(node.hp == 1)
+	hero.rotation.y = 0
+	assert(fight.gather_hint().is_empty())
+	fight.strike()
+	assert(node.hp == 1)
+	passed += 1
+
+
+func test_shield() -> void:
+	var hero := game.player
+	var fight := game.combat
+	state.position = Vector3(12, 0, 0)
+	hero.position = state.position
+	hero.rotation.y = PI / 2
+	hero.pitch = 0
+	var enemy := game.field.monsters[2]
+	enemy.position = state.position + Vector3.RIGHT * 2
+	fight.guarding_requested = true
+	fight.attack_input(.016)
+	assert(hero.guarding and fight.parry > 0)
+	fight.receive_hit(enemy, 27)
+	assert(state.hp == 100 and enemy.stunned > 0 and fight.counter > 0)
+	fight.lower_guard()
+	fight.strike()
+	assert(enemy.hp == 38 and fight.counter == 0)
+	fight.reset()
+	fight.guarding_requested = true
+	fight.attack_input(.016)
+	assert(hero.guarding and fight.parry == 0)
+	fight.receive_hit(enemy, 27)
+	assert(state.hp == 95 and hero.stamina < 80)
+	enemy.position = state.position + Vector3.LEFT * 2
+	fight.receive_hit(enemy, 27)
+	assert(state.hp == 68)
+	enemy.position = state.position + Vector3.RIGHT * 2
+	fight.shield_bash()
+	assert(enemy.hp == 31 and fight.bash_delay > 0)
+	fight.shield_bash()
+	assert(enemy.hp == 31)
+	hero.stamina = 0
+	fight.receive_hit(enemy, 27)
+	assert(not hero.guarding and fight.guard_break > 0 and state.hp == 41)
+	fight.reset()
+	fight.heavy_delay = 0
+	fight.begin_heavy()
+	assert(fight.charge == 0)
+	hero.move(2, game.obstacles, false, false)
+	assert(hero.stamina >= 32)
+	var before := hero.stamina
+	fight.begin_heavy()
+	assert(hero.stamina == before - 32 and fight.charge > 0)
+	fight.dodge(hero.position)
+	assert(fight.charge == 0)
+	enemy.position = state.position - Vector3.RIGHT * 1.75
+	assert(not fight.within(enemy, true))
+	enemy.position = state.position + Vector3.RIGHT * 1.75
+	hero.pitch = 1.3
+	assert(not fight.within(enemy))
 	passed += 1

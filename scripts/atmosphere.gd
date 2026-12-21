@@ -7,9 +7,19 @@ var sky := ProceduralSkyMaterial.new()
 var sun: DirectionalLight3D
 var clouds := Node3D.new()
 var last_clock := -10.0
+var beam := SpotLight3D.new()
+var state: State
 
 
 func set_up(game: Node) -> void:
+	state = game.state
+	game.camera.add_child(beam)
+	beam.position = Vector3(0, -.12, 0)
+	beam.rotation.x = -.115
+	beam.light_color = Color("ffda9d")
+	beam.light_specular = .18
+	beam.spot_attenuation = .63
+	beam.spot_angle_attenuation = 1.28
 	sun = game.sun
 	sun.shadow_enabled = true
 	sun.light_specular = .16
@@ -56,6 +66,10 @@ func illuminate(clock: float) -> void:
 	var angle := TAU * clock / State.DAY_SECONDS
 	var elevation := sin(angle)
 	daylight = smoothstep(-.18, .28, elevation)
+	beam.visible = daylight < .95
+	beam.spot_range = 24.0 if state.driving else 12.0
+	beam.spot_angle = 32.0 if state.driving else 45.0
+	beam.light_energy = (2.15 if state.driving else 1.25) * (1.0 - daylight)
 	var dusk := 1.0 - smoothstep(.0, .53, absf(elevation))
 	clouds.rotation.y = angle
 	sun.rotation_degrees = Vector3(-12 - 51 * absf(elevation), -96 + 91 * (1 - cos(angle)), 0)

@@ -103,24 +103,41 @@ func pose(delta: float) -> void:
 	var angles := Vector3(-.42, .0, -.31)
 	start += Vector3(.044 * guard, -.068 * guard - .32 * draw_time / .34, .037 * recoil)
 	var fight: Node = game.combat
-	if fight.charge > 0:
-		var t: float = 1.0 - fight.charge / fight.WINDUP
-		start = start.lerp(Vector3(.326, .045, -.43), t)
-		angles = angles.lerp(Vector3(-.14, .32, -1.25), t)
-	elif fight.swing > 0:
-		var t: float = 1.0 - fight.swing / (.31 if fight.sweeping else .21)
-		var cut := sin(PI * t)
-		var follow := sin(2 * PI * t)
-		if fight.sweeping:
-			start += Vector3(-.36 * cut, .188 * follow + .12 * (1 - t), -.21 * cut)
-			angles += Vector3(-1.74 * cut, .1, -.98 * follow - .94 * (1 - t))
-		elif equipped == Gear.PIKE:
-			start += Vector3(-.225 * cut, .084 * cut, -.52 * cut)
-			angles += Vector3(-.98 * cut, .22 * cut, .33 * cut)
+	# Start the follow-through at contact so hit-stop holds the edge on target.
+	if fight.charge > 0 or fight.backswing > 0 or fight.swing > 0:
+		var heavy: bool = fight.charge > 0 or (fight.swing > 0 and fight.sweeping)
+		var thrust: bool = not heavy and equipped == Gear.PIKE
+		var dir := -1.0 if fight.reverse else 1.0
+		var raised := Vector3(.36, .017, -.52) if heavy else Vector3(.438, -.211, -.554)
+		var pull := Vector3(-.28, .24, -1.14) if heavy else Vector3(-.32, 0, -.74)
+		var contact := Vector3(.061, -.101, -.796)
+		var cutting := Vector3(-.98, .22, .72)
+		if thrust:
+			contact = Vector3(.104, -.145, -1.071)
+			cutting = Vector3(-1.32, .13, .16)
+		elif heavy:
+			contact = Vector3(.074, -.096, -.841)
+			cutting = Vector3(-1.2, .14, .65)
+		elif fight.reverse:
+			raised = Vector3(.19, -.175, -.64)
+			pull = Vector3(-.52, .21, 1.51)
+			cutting = Vector3(-.88, .14, -.36)
+		if fight.swing > 0:
+			var t: float = 1.0 - fight.swing / (.31 if heavy else .21)
+			var recovery := smoothstep(.13, 1.0, t)
+			var sweep := sin(PI * t) * (1 - t)
+			start = contact.lerp(start, recovery)
+			angles = cutting.lerp(angles, recovery)
+			if not thrust:
+				start += Vector3(-.347 * dir, -.23 * dir, .025) * sweep
+				angles += Vector3(-.66, .09, 1.62 * dir) * sweep
 		else:
-			var dir := -1.0 if fight.reverse else 1.0
-			start += Vector3(-.36 * cut, .11 * follow * dir, -.165 * cut)
-			angles += Vector3(-.82 * cut, .28 * cut, 1.69 * cut * dir)
+			var t: float = (
+				1.0 - fight.charge / fight.WINDUP if heavy else 1.0 - fight.backswing / fight.DRAW
+			)
+			var prep := .7 if heavy else .42
+			start = start.lerp(raised, smoothstep(0, prep, t)).lerp(contact, smoothstep(prep, 1, t))
+			angles = angles.lerp(pull, smoothstep(0, prep, t)).lerp(cutting, smoothstep(prep, 1, t))
 	grip.position = start
 	grip.rotation = angles
 	arm.position = grip.position + Vector3(.034, -.042, .04)

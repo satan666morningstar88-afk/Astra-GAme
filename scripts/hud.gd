@@ -1,24 +1,16 @@
 extends CanvasLayer
 
-const Atlas := preload("res://scripts/atlas.gd")
-const Gear := preload("res://scripts/gear.gd")
+const Overlay := preload("res://scripts/field_overlay.gd")
 const State := preload("res://scripts/save_system.gd")
 const MINT := Color("71edd1")
 const CREAM := Color("fff1cd")
 const GOLD := Color("ffce69")
 const INK := Color("13232bf7")
+var overlay := Overlay.new()
 var tracker: Label
-var fighting: Label
-var title: Label
-var goods: Label
-var status: Label
-var hint: Label
 var prompt: Label
 var message: Label
-var pack: Label
-var meter: ProgressBar
-var life: ProgressBar
-var hunger: ProgressBar
+var hint: Label
 var window: PanelContainer
 var rows: VBoxContainer
 var notice_time: float = 0
@@ -52,26 +44,21 @@ func label_at(parent: Node, value: String, size: int, color: Color = CREAM) -> L
 	return l
 
 
-func badge(x: float, y: float, size: int, color: Color = CREAM) -> Label:
-	var l := label_at(self, "", size, color)
-	l.position = Vector2(x, y)
-	l.add_theme_stylebox_override("normal", style(INK, Color("557578")))
-	return l
-
-
 func _ready() -> void:
-	tracker = badge(0, 76, 16, GOLD)
-	fighting = badge(22, 571, 16, MINT)
-	title = badge(22, 20, 19, MINT)
-	goods = badge(0, 20, 18)
-	status = badge(22, 620, 17)
-	pack = badge(22, 70, 16)
-	hint = badge(0, 650, 16)
-	prompt = badge(0, 520, 19, GOLD)
-	message = badge(0, 75, 18, GOLD)
-	life = bar(Vector2(36, 674), Color("ff8265"))
-	hunger = bar(Vector2(183, 674), GOLD)
-	meter = bar(Vector2(34, 118), MINT)
+	add_child(overlay)
+	overlay.set_up(get_parent())
+	tracker = label_at(self, "", 16, GOLD)
+	tracker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tracker.position.y = 21
+	hint = label_at(self, "", 14)
+	hint.position.y = 665
+	prompt = label_at(self, "", 18, CREAM)
+	prompt.position.y = 464
+	prompt.add_theme_stylebox_override("normal", style(Color("0e1922d9"), Color("d4ab72ab"), 6))
+	message = label_at(self, "", 18, GOLD)
+	for label: Label in [tracker, hint, message]:
+		label.add_theme_color_override("font_outline_color", Color("08131ce8"))
+		label.add_theme_constant_override("outline_size", 5)
 	window = PanelContainer.new()
 	add_child(window)
 	window.add_theme_stylebox_override("panel", style(INK, GOLD, 18))
@@ -82,106 +69,42 @@ func _ready() -> void:
 	window.hide()
 
 
-func bar(at: Vector2, color: Color) -> ProgressBar:
-	var result := ProgressBar.new()
-	add_child(result)
-	result.position = at
-	result.show_percentage = false
-	for key: String in ["background", "fill"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = INK if key == "background" else color
-		box.set_corner_radius_all(4)
-		result.add_theme_stylebox_override(key, box)
-	result.size = Vector2(132, 10)
-	return result
-
-
-func refresh(state: State, haste: float) -> void:
-	var safe := state.safe()
-	var zone := "DRIVING" if state.driving else ("SAFE ZONE" if safe else "WASTELAND")
-	var district := Atlas.district(state.position)
-	if district >= 0 and not state.driving:
-		zone = Atlas.NAMES[district].to_upper()
-	title.text = "%s    /    %s   •   %s" % [zone, state.phase(), state.time_label()]
-	title.add_theme_color_override("font_color", MINT if safe else Color("ff9b70"))
-	goods.text = (
-		"1  Medkit  ×%d      2  Stim  ×%d      3  Food  ×%d      ◆  %d G"
-		% [
-			state.inventory[State.MEDKIT],
-			state.inventory[State.STIM],
-			state.inventory[State.FOOD],
-			state.gold
-		]
-	)
-	status.text = "HP    %3d / 100         Food    %3d / 100" % [state.hp, ceili(state.food)]
-	life.value = state.hp
-	hunger.value = state.food
-	pack.text = "Pack    %d / %d" % [state.cargo.size(), state.capacity()]
-	if not safe and not state.driving:
-		var offset := state.position - state.base_position
-		var angle := wrapi(roundi(atan2(-offset.x, offset.z) * 4 / PI), 0, 8)
-		pack.text += (
-			"     Home   %s  %dm"
-			% [["N", "NE", "E", "SE", "S", "SW", "W", "NW"][angle], roundi(offset.length())]
-		)
-	meter.value = state.cargo.size() * 100.0 / state.capacity()
-	if haste > 0:
-		pack.text += "     Sprint   %ds" % ceili(haste)
-	hint.text = (
-		"WASD   Move     E   Use     B   Bag     M   Map     Esc   Guide"
-		if safe
-		else "LMB  Swing    RMB  Heavy    Space  Dodge    Q  Swap    E  Use    B  Bag    M  Map"
-	)
-
+func refresh(state: State, _haste: float) -> void:
 	if state.driving:
-		hint.text = "WASD   Drive     Space   Brake     F   Deploy     M   Map     Esc   Pause"
-	elif safe and state.motor_ready():
-		hint.text = "WASD   Move     E   Use     F   Drive     B   Bag     M   Map     Esc   Guide"
-
-
-func combat_info(state: State, chain: int, counter: float, heavy: float, roll: float) -> void:
-	fighting.text = ""
-	if state.safe() or state.driving:
-		return
-	var action: String = Gear.NAMES[state.equipped]
-	if counter > 0:
-		action = "COUNTER   %.1fs" % counter
-	elif chain == 2:
-		action = "FINISHER"
-	elif chain == 1:
-		action += "   ×1"
-	var ready := "Ready" if heavy <= 0 else "%.1fs" % heavy
-	var dodge := "Ready" if roll <= 0 else "%.1fs" % roll
-	fighting.text = "%s     Heavy   %s     Roll   %s" % [action, ready, dodge]
+		hint.text = "WASD   Drive      Space   Brake      F   Deploy      M   Map"
+	elif state.safe():
+		hint.text = "E   Use      B   Pack      J   Jobs      M   Map      Esc   Guide"
+	else:
+		hint.text = "LMB   Strike      RMB   Guard      Shift + LMB   Heavy      Space   Dodge"
 
 
 func _process(delta: float) -> void:
-	var space := not window.visible or window.size.x < 760
-	for control: Control in [life, hunger, status, meter, pack]:
-		control.visible = space
-	tracker.visible = tracker.text != "" and not window.visible
-	fighting.visible = fighting.text != "" and not window.visible
-	for l: Label in [tracker, fighting, goods, hint, prompt, message, title, status, pack]:
-		l.reset_size()
-	for l: Label in [tracker, goods, hint]:
-		l.position.x = 1258 - l.size.x
-	for l: Label in [prompt, message]:
-		l.position.x = 640 - l.size.x * .5
+	for label: Label in [hint, tracker, prompt, message]:
+		label.reset_size()
+		label.position.x = 640 - label.size.x / 2
+	tracker.position.x = 1251 - tracker.size.x
+	hint.visible = not window.visible
+	tracker.visible = not window.visible
 	notice_time -= delta
 	message.visible = notice_time > 0
-	if window.visible:
-		var left := title.position.x + title.size.x + 6
-		var room := goods.position.x - left - 6
-		message.visible = message.visible and message.size.x <= room
-		message.position = Vector2(left + (room - message.size.x) / 2, 21)
-	else:
-		message.position.y = (
-			148 if message.position.x + message.size.x > tracker.position.x - 5 else 75
-		)
+	message.position.y = 20 if window.visible else 157
 	prompt.visible = prompt.text != "" and not window.visible
 	if window.visible:
 		window.reset_size()
 		window.position = Vector2(640, 360) - window.size / 2
+
+
+func popup(value: String, color: Color, at: Vector2) -> void:
+	var line := label_at(self, value, 20, color)
+	line.add_theme_color_override("font_outline_color", Color("0a101b"))
+	line.add_theme_constant_override("outline_size", 5)
+	line.reset_size()
+	line.position = at - Vector2(line.size.x * .5, 0)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tween := line.create_tween()
+	tween.tween_property(line, "position:y", line.position.y - 57, .76)
+	tween.parallel().tween_property(line, "modulate:a", 0, .35).set_delay(.41)
+	tween.tween_callback(line.queue_free)
 
 
 func notice(value: String) -> void:

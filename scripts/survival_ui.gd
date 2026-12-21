@@ -8,16 +8,19 @@ const Trader := preload("res://scripts/field_trader.gd")
 const Map := preload("res://scripts/field_map.gd")
 const Journal := preload("res://scripts/journal.gd")
 const Radio := preload("res://scripts/radio.gd")
-const GUIDE := """The outbreak took the highways. The beacons still hold.
+const GUIDE := """Move with WASD and turn with the mouse.
+Follow the gold compass marker to your goal. Mint points home.
 
-Hold left click to harvest or land a three-hit combo.
-Right click for a heavy sweep that interrupts attacks.
-Roll with Space just before impact to power up your next hit.
-Night makes monsters faster and stronger.
+Hold left click to strike three times or gather supplies.
+Shift + left click unleashes a heavy sweep.
+Hold right click to block in front. Left click while blocking to bash.
+Raise your shield or dodge with Space as the warning turns gold.
+You have two seconds to counter. Release your guard to strike.
+Save stamina for defense. An exhausted guard can break.
 
-Press E to loot. Use Q to switch weapons or B to compare.
-J opens radio jobs. M shows traders, caches and your target.
-Eat with 3. Come home to store materials before a knockout.
+E interacts or loots. Q switches weapons. B opens your pack.
+J shows radio jobs. M opens the map. Eat with 3.
+Return to the beacons to store materials and heal.
 Install the drivetrain, then press F at base to drive."""
 const EFFECTS := {
 	State.FOOD: "Restore food",

@@ -72,7 +72,9 @@ func tag(parent: Node3D, value: String, height: float) -> Label3D:
 	l.outline_modulate = Hud.INK
 	l.outline_size = 12
 	l.font_size = 42
-	l.pixel_size = .0037
+	l.fixed_size = true
+	l.pixel_size = .00066
+	l.visibility_range_begin = 1.75
 	return l
 
 
@@ -130,12 +132,14 @@ func refresh_base() -> void:
 	caravan.exhaust.emitting = false
 	if state.driving:
 		player.pitch = clampf(player.pitch, -.34, .34)
+		state.look.y = player.pitch
 	hands.pose(0)
 	obstacles = field.obstacles.duplicate()
 	obstacles.append_array(camp.blocked())
 
 
 func cursor_mode() -> void:
+	combat.release_buttons()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.window.visible else Input.MOUSE_MODE_CAPTURED
 
 
@@ -221,7 +225,6 @@ func update_ui(delta: float) -> void:
 	hands.pose(delta)
 	interactions()
 	hud.refresh(state, player.haste)
-	hud.combat_info(state, combat.chain, combat.counter, combat.heavy_delay, player.cooldown)
 	autosave += delta
 	if autosave >= 10:
 		autosave = 0
@@ -472,10 +475,9 @@ func quit_game() -> void:
 
 
 func popup(pos: Vector3, value: String, color: Color) -> void:
-	var l := tag(self, value, 0)
-	l.position = pos + Vector3.UP * 2
-	l.modulate = color
-	var tween := l.create_tween()
-	tween.tween_property(l, "position:y", l.position.y + 1.3, .87)
-	tween.parallel().tween_property(l, "modulate:a", 0, .42).set_delay(.45)
-	tween.tween_callback(l.queue_free)
+	var at := Vector2(640, 424)
+	var point := pos + Vector3.UP * 1.46
+	if pos.distance_to(state.position) > 1 and not camera.is_position_behind(point):
+		at = camera.unproject_position(point).clamp(Vector2(235, 238), Vector2(1045, 447))
+		at.x += 33
+	hud.popup(value, color, at)

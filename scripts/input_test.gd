@@ -47,7 +47,14 @@ func _initialize() -> void:
 	await physics_frame
 	assert(game.state.position.x > 10.0 and not game.state.safe())
 	click(MOUSE_BUTTON_RIGHT, true)
+	await physics_frame
+	await physics_frame
+	assert(game.player.guarding)
 	click(MOUSE_BUTTON_RIGHT, false)
+	key(KEY_SHIFT, true)
+	click(MOUSE_BUTTON_LEFT, true)
+	click(MOUSE_BUTTON_LEFT, false)
+	key(KEY_SHIFT, false)
 	for i: int in 4:
 		await physics_frame
 	assert(game.combat.charge > 0)
@@ -65,7 +72,7 @@ func _initialize() -> void:
 	for i: int in 4:
 		await physics_frame
 	click(MOUSE_BUTTON_LEFT, false)
-	assert(game.player.attack > 0)
+	assert(game.player.attack > 0 and game.combat.backswing > 0)
 	for i: int in 45:
 		await physics_frame
 	game.player.position = game.state.drops[0].location + Vector3.LEFT
@@ -82,5 +89,5 @@ func _initialize() -> void:
 	key(KEY_M, false)
 	await process_frame
 	assert(game.hud.window.visible)
-	print("PASS: keyboard, movement, mouse buttons, roll, looting, quick swap and map")
+	print("PASS: keyboard, movement, guard, heavy swing, dodge, looting, quick swap and map")
 	game.quit_game()
