@@ -182,7 +182,7 @@ func equip(weapon: int) -> void:
 	if state.driving or weapon not in state.weapons or weapon == state.equipped:
 		return
 	state.equipped = weapon
-	game.player.equip(weapon)
+	game.hands.pose(0)
 	state.save()
 	game.sound("craft")
 	game.hud.notice(Gear.NAMES[weapon] + " equipped")

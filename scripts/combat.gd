@@ -8,7 +8,6 @@ const World := preload("res://scripts/wasteland.gd")
 const Hero := preload("res://scripts/player.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Monster := preload("res://scripts/monster.gd")
-const ARC_STEPS := 32
 const WINDUP := .26
 const HEAVY_DELAY := 3.5
 
@@ -27,7 +26,6 @@ var chain_time := 0.0
 var buffered := 0.0
 var sweeping := false
 var reverse := false
-var trail: Array[MeshInstance3D] = []
 var edge := StandardMaterial3D.new()
 
 
@@ -36,16 +34,6 @@ func set_up(world: Node) -> void:
 	state = game.state
 	hero = game.player
 	field = game.field
-	var mesh := BoxMesh.new()
-	edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mesh.material = edge
-	for i: int in ARC_STEPS + 1:
-		var segment := MeshInstance3D.new()
-		segment.mesh = mesh
-		segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(segment)
-		segment.hide()
-		trail.append(segment)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -101,12 +89,6 @@ func tick(delta: float) -> void:
 		if charge <= 0:
 			strike(true)
 	elif hero.roll <= 0 and swing <= 0:
-		var camera: Camera3D = game.camera
-		var mouse := get_viewport().get_mouse_position()
-		var aim: Vector3 = Plane(Vector3.UP, 0).intersects_ray(
-			camera.project_ray_origin(mouse), camera.project_ray_normal(mouse)
-		)
-		hero.rotation.y = atan2(aim.x - hero.position.x, aim.z - hero.position.z)
 		if buffered > 0 and heavy_delay <= 0 and hero.attack <= 0:
 			begin_heavy()
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and hero.attack <= 0:
@@ -142,29 +124,6 @@ func begin_heavy() -> void:
 
 func animate_swing(delta: float) -> void:
 	swing = maxf(0, swing - delta)
-	var duration := .31 if sweeping else .21
-	var amount := 1.0 - swing / duration
-	var reach: float = Gear.REACH[state.equipped] + (.5 if sweeping else 0.0)
-	var arc: float = 2.12 if sweeping else Gear.ARC[state.equipped]
-	var side := -1.0 if reverse else 1.0
-	hero.blade.rotation = Vector3(.19, 0, -.56)
-	if charge > 0:
-		hero.blade.rotation = Vector3(.5, 0, -1.85 * (1 - charge / WINDUP))
-	elif swing > 0:
-		hero.blade.rotation = Vector3(1.52, side * arc * (2 * amount - 1), 0)
-	for i: int in trail.size():
-		var part := trail[i]
-		var fraction := float(i) / ARC_STEPS
-		var age := amount - fraction
-		part.visible = charge > 0 or (swing > 0 and age >= 0 and age <= .45)
-		if not part.visible:
-			continue
-		var a := hero.rotation.y + side * arc * (2 * fraction - 1)
-		var taper := .5 * (1 - age / .5) if swing > 0 else .09
-		part.scale = Vector3(2.1 * arc * reach / ARC_STEPS, .065, taper)
-		part.position = hero.position + Vector3(sin(a), 0, cos(a)) * (reach - taper * .55)
-		part.position.y = .76 + .21 * side * (1 - amount * 2) if swing > 0 else .12
-		part.rotation.y = a
 
 
 func within(target: Node3D, heavy: bool = false) -> bool:

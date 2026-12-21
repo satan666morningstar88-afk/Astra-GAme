@@ -124,16 +124,10 @@ func explore() -> void:
 	inside = Atlas.building_at(pos)
 	for building: Building in buildings:
 		var delta := pos - building.position
-		var near := absf(delta.x) < 22 and absf(delta.z) < 24
-		building.visible = near
-		if not near:
-			continue
-		var door := absf(delta.x) < 2.5 and delta.z > 4.5 and delta.z < 6.8 and not state.driving
-		var behind := delta.z < -4.94 and delta.z > -12.6 and absf(delta.x) < 6.6
 		var indoors := inside == Atlas.id(building.town, building.room)
-		building.cover.visible = not (door or indoors or behind)
-		building.interior.visible = not behind
-		building.label.visible = door or indoors
+		building.interior.visible = delta.length_squared() < 38 * 38
+		building.label.visible = indoors
+		building.sign.visible = delta.z >= 5.0
 		if indoors and not state.driving and delta.distance_to(Atlas.BOX) <= 2.4:
 			nearby = building
 

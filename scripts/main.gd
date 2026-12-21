@@ -1,5 +1,7 @@
 extends Node3D
 
+const Hands := preload("res://scripts/hands.gd")
+const Atmosphere := preload("res://scripts/atmosphere.gd")
 const Atlas := preload("res://scripts/atlas.gd")
 const Radio := preload("res://scripts/radio.gd")
 const Save := preload("res://scripts/save_system.gd")
@@ -16,6 +18,8 @@ const Menus := preload("res://scripts/survival_ui.gd")
 var state := Save.new()
 var player := Hero.new()
 var hud := Hud.new()
+var hands := Hands.new()
+var atmosphere := Atmosphere.new()
 var camera := Camera3D.new()
 var sun := DirectionalLight3D.new()
 var camp := Base.new()
@@ -38,6 +42,17 @@ func model(parent: Node3D, asset: String, pos: Vector3, factor: float = 1) -> No
 		assets[asset] = load("res://assets/models/" + asset + ".glb")
 	var obj: Node3D = assets[asset].instantiate()
 	parent.add_child(obj)
+	var range_limit := 0.0
+	if asset in ["dust_patch", "herb_cluster", "timber", "salvage", "provisions", "satchel"]:
+		range_limit = 50
+	elif (
+		asset in ["barrels", "wreck", "barrier", "shell", "snag", "pine_blue", "pole", "streetlamp"]
+	):
+		range_limit = 115
+	if range_limit > 0:
+		for mesh: MeshInstance3D in obj.find_children("*", "MeshInstance3D", true, false):
+			mesh.visibility_range_end = range_limit
+			mesh.visibility_range_end_margin = 5
 	obj.position = pos
 	obj.scale *= factor
 	return obj
@@ -49,21 +64,23 @@ func tag(parent: Node3D, value: String, height: float) -> Label3D:
 	l.text = value
 	l.position.y = height
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
+	l.no_depth_test = false
+	l.visibility_range_end = 10
+	l.visibility_range_end_margin = 2
 	l.render_priority = 4
 	l.modulate = Hud.CREAM
 	l.outline_modulate = Hud.INK
 	l.outline_size = 12
 	l.font_size = 42
-	l.pixel_size = .007
+	l.pixel_size = .0037
 	return l
 
 
-func sound(effect: String) -> void:
+func sound(effect: String, level: float = -6) -> void:
 	var stream := AudioStreamPlayer.new()
 	add_child(stream)
 	stream.stream = load("res://assets/audio/" + effect + ".wav")
-	stream.volume_db = -6
+	stream.volume_db = level
 	stream.finished.connect(stream.queue_free)
 	stream.play()
 
@@ -72,29 +89,31 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	get_window().close_requested.connect(quit_game)
 	state.restore()
-	for child: Node in [camera, sun, field, camp, combat, player, caravan, loot, hud]:
+	for child: Node in [
+		camera, sun, field, camp, combat, player, caravan, loot, atmosphere, hands, hud
+	]:
 		add_child(child)
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 14.4
-	camera.rotation_degrees.x = -42
-	var env := Environment.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_energy = .44
-	camera.environment = env
-	sun.rotation_degrees = Vector3(-51, -34, 0)
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.5
-	sun.directional_shadow_max_distance = 42
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 72
+	camera.near = .045
+	camera.far = 410
+	atmosphere.set_up(self)
 	player.position = state.position
-	player.equip(state.equipped)
+	player.rotation.y = state.look.x
+	player.pitch = state.look.y
 	field.build(self)
 	loot.set_up(self)
 	camp.set_up(self)
 	combat.set_up(self)
 	caravan.set_up(self)
 	menus = Menus.new(self)
+	hands.set_up(self)
+	hud.layer = 2
+	hud.window.visibility_changed.connect(cursor_mode)
+	cursor_mode()
+	get_window().focus_exited.connect(lost_focus)
 	refresh_base()
-	light(player, Color("ffd5a3"), 4.2)
+	light(player, Color("ffd5a3"), 3.4)
 	view()
 	interactions()
 	hud.refresh(state, player.haste)
@@ -107,24 +126,43 @@ func refresh_base() -> void:
 	field.place_base()
 	player.visible = not state.driving
 	player.position = state.position
-	camera.size = 18.0 if state.driving else 14.4
+	caravan.body.hide()
+	caravan.exhaust.emitting = false
+	if state.driving:
+		player.pitch = clampf(player.pitch, -.34, .34)
+	hands.pose(0)
 	obstacles = field.obstacles.duplicate()
 	obstacles.append_array(camp.blocked())
 
 
+func cursor_mode() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.window.visible else Input.MOUSE_MODE_CAPTURED
+
+
+func lost_focus() -> void:
+	if not quitting and not hud.window.visible and DisplayServer.get_name() != "headless":
+		menus.open("Survival guide")
+
+
+func _input(event: InputEvent) -> void:
+	if not is_node_ready() or hud.window.visible or quitting:
+		return
+	if event is InputEventMouseMotion:
+		player.look(event.relative, state.driving)
+		state.look = Vector2(player.rotation.y, player.pitch)
+		view()
+
+
 func view() -> void:
-	var shake := combat.shake
-	camera.position = (
-		Vector3(0, 16, 17.1) + state.position + Vector3(randf_range(-shake, shake), 0, 0)
-	)
-	var daylight := smoothstep(-.16, .24, sin(TAU * state.clock / Save.DAY_SECONDS))
-	sun.light_energy = lerpf(.37, .65, daylight)
-	var twilight := 1.0 - absf(daylight * 2 - 1)
-	sun.light_color = Color("9ebced").lerp(Color("ffdbaf"), daylight).lerp(
-		Color("ff8449"), twilight
-	)
-	sun.rotation_degrees.y = -34 + 48 * sin(TAU * state.clock / Save.DAY_SECONDS)
-	camera.environment.ambient_light_color = Color("7f98bf").lerp(Color("f5e6cb"), daylight)
+	var shake := combat.shake * .13
+	var shift := Vector3(randf_range(-shake, shake), randf_range(-shake, shake), 0)
+	var bob := sin(player.gait * 2) * .029 * player.walking
+	var dash := sin(player.roll * PI / .29)
+	var height := 2.37 if state.driving else Hero.EYE + bob - dash * .19
+	camera.position = state.position + shift + Vector3.UP * height
+	camera.rotation = Vector3(player.pitch, player.rotation.y + PI, 0)
+	camera.fov = 72 + dash * 4
+	atmosphere.illuminate(state.clock)
 
 
 func light(parent: Node3D, color: Color, radius: float) -> void:
@@ -133,19 +171,22 @@ func light(parent: Node3D, color: Color, radius: float) -> void:
 	lamp.position.y = 1.35
 	lamp.light_color = color
 	lamp.omni_range = radius
-	lamp.light_energy = 1.4
+	lamp.light_energy = .72 if parent == player else 1.21
 
 
 func _physics_process(delta: float) -> void:
 	if hud.window.visible or quitting:
 		return
+	if player.step_distance > 1.94:
+		player.step_distance = 0
+		sound("step", -24)
 	combat.shake = maxf(0, combat.shake - 2 * delta)
 	if combat.freeze > 0:
 		combat.freeze -= delta
 		view()
 		return
 	if state.driving:
-		caravan.drive(delta, Hero.move_input(), Input.is_key_pressed(KEY_SPACE), field.blockers)
+		caravan.drive(delta, player.local_input(), Input.is_key_pressed(KEY_SPACE), field.blockers)
 		survive(delta)
 		for enemy: World.Monster in field.monsters:
 			enemy.tick(delta, field.obstacles)
@@ -177,6 +218,7 @@ func _physics_process(delta: float) -> void:
 
 
 func update_ui(delta: float) -> void:
+	hands.pose(delta)
 	interactions()
 	hud.refresh(state, player.haste)
 	hud.combat_info(state, combat.chain, combat.counter, combat.heavy_delay, player.cooldown)
@@ -230,7 +272,7 @@ func rescue() -> void:
 	player.haste = 0
 	player.invincible = 0
 	player.attack = 0
-	player.body.visible = true
+	player.stamina = 100
 	combat.reset()
 	for enemy: World.Monster in field.monsters:
 		enemy.retreat()
@@ -258,7 +300,6 @@ func toggle_caravan() -> void:
 		player.roll = 0
 		player.attack = 0
 		player.invincible = 0
-		player.body.visible = true
 		combat.reset()
 		hud.notice("Base packed   •   Find a clear spot along the highway")
 	caravan.refresh()
@@ -413,6 +454,7 @@ func quit_game() -> void:
 	if quitting:
 		return
 	quitting = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	state.save()
 	var pending: Array[WeakRef] = []
 	for audio: AudioStreamPlayer in find_children("*", "AudioStreamPlayer", true, false):

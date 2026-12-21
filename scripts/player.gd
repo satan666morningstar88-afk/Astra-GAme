@@ -1,51 +1,65 @@
 extends Node3D
 
-const Gear := preload("res://scripts/gear.gd")
 const State := preload("res://scripts/save_system.gd")
-var roll: float = 0
-var cooldown: float = 0
-var invincible: float = 0
-var haste: float = 0
-var attack: float = 0
+const SENSITIVITY := .00245
+const EYE := 1.66
+
+var roll := 0.0
+var cooldown := 0.0
+var invincible := 0.0
+var haste := 0.0
+var attack := 0.0
+var pitch := -.09
 var direction := Vector3.FORWARD
-var body: Node3D
-var blade: Node3D
+var gait := 0.0
+var walking := 0.0
+var sway := Vector2.ZERO
+var step_distance := 0.0
+var guarding := false
+var stamina := 100.0
+var regen_delay := 0.0
 
 
-func _ready() -> void:
-	body = preload("res://assets/models/merchant_hero.glb").instantiate()
-	add_child(body)
-	blade = Node3D.new()
-	body.find_child("WeaponSocket", true, false).add_child(blade)
-	blade.rotation = Vector3(.19, 0, -.56)
+func look(motion: Vector2, driving: bool) -> void:
+	rotation.y = wrapf(rotation.y - motion.x * SENSITIVITY, -PI, PI)
+	var limit := .48 if driving else 1.39
+	pitch = clampf(pitch - motion.y * SENSITIVITY, -limit, limit)
+	sway = (sway + motion * .00036).limit_length(.034)
 
 
-func equip(weapon: int) -> void:
-	for old: Node in blade.get_children():
-		old.queue_free()
-	var asset: PackedScene = load("res://assets/models/" + Gear.MODELS[weapon] + ".glb")
-	blade.add_child(asset.instantiate())
-
-
-static func move_input() -> Vector3:
+func local_input() -> Vector3:
 	var x := float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
 	var z := float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
-	return Vector3(x, 0, z).normalized()
+	return Vector3(x, 0, z).normalized().rotated(Vector3.UP, rotation.y - PI)
+
+
+func expend(amount: float) -> bool:
+	if stamina < amount:
+		return false
+	stamina -= amount
+	regen_delay = .86
+	return true
 
 
 func move(delta: float, obstacles: Array[Rect2], springs: bool, runners: bool) -> bool:
-	var input := move_input()
-	var started := cooldown <= 0 and Input.is_key_pressed(KEY_SPACE)
+	var input := local_input()
+	var started := cooldown <= 0 and Input.is_key_pressed(KEY_SPACE) and expend(18)
 	if started:
 		roll = .29
 		cooldown = .65 if springs else .95
-		invincible = .38
+		invincible = maxf(invincible, .38)
 		direction = input if input != Vector3.ZERO else basis.z
-	for timer: String in ["roll", "cooldown", "invincible", "haste", "attack"]:
+	for timer: String in ["roll", "cooldown", "invincible", "haste", "attack", "regen_delay"]:
 		set(timer, maxf(0, get(timer) - delta))
+	if regen_delay <= 0:
+		stamina = minf(100, stamina + delta * (9 if guarding else 25))
 	var velocity := direction * 12 if roll > 0 else input * (7.6 if haste > 0 else 5.2)
-	if runners and roll <= 0:
-		velocity *= 1.2
+	if roll <= 0:
+		if runners:
+			velocity *= 1.2
+		if guarding:
+			velocity *= .57
+	var start := position
 	var bounds := State.LIMIT
 	for axis: int in [0, 2]:
 		var target := position
@@ -54,16 +68,11 @@ func move(delta: float, obstacles: Array[Rect2], springs: bool, runners: bool) -
 		for rect: Rect2 in obstacles:
 			if rect.has_point(Vector2(target.x, target.z)):
 				clear = false
+				break
 		if clear:
 			position = target
-	if input != Vector3.ZERO and attack <= 0:
-		rotation.y = atan2(input.x, input.z)
-	body.position.y = (
-		sin(roll * PI / .29) * .93
-		if roll > 0
-		else absf(sin(Time.get_ticks_msec() * .012)) * .105 * input.length()
-	)
-	body.rotation.x = -roll * TAU / .29
-	body.rotation.z = sin(Time.get_ticks_msec() * .012) * .061 * input.length()
-	body.visible = invincible <= 0 or roll > 0 or int(invincible * 16) % 2 == 0
+	var travelled := start.distance_to(position) if roll <= 0 else 0.0
+	walking = move_toward(walking, 1.0 if travelled > .001 else 0.0, delta * 7)
+	gait += travelled * 1.48
+	step_distance += travelled
 	return started

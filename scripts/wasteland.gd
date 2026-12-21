@@ -35,7 +35,6 @@ var residents: Dictionary[int,int] = {}
 var props: Array[Node3D] = []
 var terrain: Array[Rect2] = []
 var blockers: Array[Rect2] = []
-var tall_props: Array[Node3D] = []
 
 
 func build(world: Node) -> void:
@@ -191,11 +190,6 @@ func prop(asset: String, pos: Vector3, factor: float = 1) -> void:
 		or asset in ["shell", "wreck", "pine_blue", "snag", "pole", "streetlamp"]
 	):
 		blockers.append(rect.grow(.77))
-	if (
-		asset.begins_with("cistern")
-		or asset in ["shell", "pine_blue", "snag", "pole", "wreck", "streetlamp"]
-	):
-		tall_props.append(item)
 	if size.x > 3:
 		reserved.append(pos + Vector3.RIGHT * 1.65)
 		reserved.append(pos + Vector3.LEFT * 1.65)
@@ -252,13 +246,6 @@ func place_base() -> void:
 
 func explore() -> Trader:
 	towns.explore()
-	for obj: Node3D in tall_props:
-		var offset := obj.position - state.position
-		var uncovered := state.driving or obj.position.distance_to(state.base_position) > 8.6
-		var height := 9.6 if obj.name.begins_with("cistern") else 4.1
-		obj.visible = (
-			uncovered and not (absf(offset.x) < 2.35 and offset.z > 0 and offset.z < height)
-		)
 	var nearby: Trader
 	for trader: Trader in traders:
 		if trader.discover(state):

@@ -61,13 +61,13 @@ func test_region() -> void:
 			for rect: Rect2 in game.field.obstacles:
 				assert(not rect.has_point(Vector2(at.x, at.z)), "Blocked entrance at %s" % at)
 		warp(p)
-		assert(not b.cover.visible and b.interior.visible)
+		assert(b.cover.visible and b.interior.visible)
 		assert(towns.clear_line(p, p + Vector3.BACK * 6))
 		assert(not towns.clear_line(p, p + Vector3.FORWARD * 7))
 		assert(not towns.clear_line(p, p + Vector3.RIGHT * 7))
 		assert(not towns.clear_line(p + Vector3(2, 0, 4), p + Vector3(2, 0, 6)))
 		warp(p + Vector3.FORWARD * 5.6)
-		assert(towns.nearby == null and not b.cover.visible)
+		assert(towns.nearby == null and b.cover.visible)
 	state.levels[State.MOTOR] = 1
 	state.base_position = Vector3(68, 0, 41)
 	warp(state.base_position + State.HOME)
@@ -103,7 +103,7 @@ func test_search() -> void:
 		assert(state.gold == gold and not atlas.connected(town, Atlas.VAULT))
 		for room: int in 2:
 			warp(Atlas.site(town, room) + Atlas.BOX)
-			assert(towns.nearby and not towns.nearby.cover.visible)
+			assert(towns.nearby and towns.nearby.cover.visible)
 			towns.search()
 			towns.search()
 			assert(state.gold == gold + 6 * (room + 1))

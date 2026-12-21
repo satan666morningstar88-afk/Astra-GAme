@@ -97,6 +97,4 @@ func nearest() -> String:
 
 
 func tick() -> void:
-	var offset := state.position - position
-	camper.visible = not (offset.z < -6.1 and offset.z > -10.2 and absf(offset.x) < 3.25)
 	fire.scale.y = 1 + .12 * sin(Time.get_ticks_msec() * .016)

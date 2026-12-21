@@ -49,6 +49,7 @@ var food: float = 100
 var position: Vector3 = HOME
 var base_position := Vector3.ZERO
 var driving: bool = false
+var look := Vector2(PI, -.09)
 var heading: float = 0
 var inventory: Array[int] = [2, 1, 0, 1, 0, 0, 0, 0, 2]
 var levels: Array[int] = [0, 0, 0, 0, 0]
@@ -226,6 +227,7 @@ func save() -> void:
 				"hidden_trader": hidden_trader,
 				"driving": driving,
 				"heading": heading,
+				"look": [look.x, look.y],
 				"base": [base_position.x, base_position.z],
 				"position": [position.x, position.z],
 				"hp": hp,
@@ -301,6 +303,9 @@ func restore() -> void:
 		base_position = Vector3(float(camp[0]), 0, float(camp[1])).clamp(-PARK_LIMIT, PARK_LIMIT)
 	driving = motor_ready() and bool(data.get("driving", false))
 	heading = float(data.get("heading", 0))
+	var gaze: Array = data.get("look", [])
+	if gaze.size() == 2:
+		look = Vector2(float(gaze[0]), clampf(float(gaze[1]), -1.39, 1.39))
 	var coords: Array = data.get("position", [])
 	if coords.size() == 2:
 		position = Vector3(float(coords[0]), 0, float(coords[1])).clamp(-LIMIT, LIMIT)
