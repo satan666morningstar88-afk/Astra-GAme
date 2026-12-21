@@ -13,7 +13,10 @@ const HEALTH := [20, 34, 58, 54, 44, 38, 66]
 const DAMAGE := [14, 19, 27, 23, 20, 16, 32]
 const WINDUP := [.59, .91, 1.14, .68, 1.28, .51, .92]
 const REACH := [1.36, 1.85, 3.15, 1.68, 3.85, 1.35, 1.94]
-const START_RANGE := [4.2, 6.2, 2.45, 2.1, 3.32, 1.61, 5.6]
+const START_RANGE := [4.2, 6.2, 2.45, 2.1, 3.32, 2.14, 5.6]
+# Leave space between the eye and the leading edge of each mesh at melee range.
+const BODY_SCALE := [.64, .91, .94, .68, .85, .61, .65]
+const SPACING := [1.27, 1.35, 1.78, 1.73, 1.58, 1.67, 1.84]
 const ACTION := ["POUNCE", "ACID", "QUAKE", "PINCH", "DISCHARGE", "DRAIN", "CHARGE"]
 const COLORS := [
 	Color("ff593a"),
@@ -52,7 +55,7 @@ func set_up(world: Node, index: int, location: Vector3, species: int) -> void:
 	hp = HEALTH[kind]
 	home = location
 	position = home
-	body = game.model(self, MODELS[kind], Vector3.ZERO)
+	body = game.model(self, MODELS[kind], Vector3.ZERO, BODY_SCALE[kind])
 	flash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flash.albedo_color = Color(1, .86, .63, 0)
@@ -133,7 +136,7 @@ func resolve_attack(delta: float, limit: float, obstacles: Array[Rect2]) -> int:
 	match kind:
 		HOUND, BOAR:
 			if progress_ratio > .58:
-				var stop := 1.14 if kind == HOUND else 1.51
+				var stop: float = REACH[kind] - .04
 				var gap := position.distance_to(target)
 				if gap > stop:
 					advance(target, 19, minf(delta, (gap - stop) / 19), limit, obstacles)
@@ -174,6 +177,12 @@ func retreat() -> void:
 	body.position.y = 0
 
 
+func blocks_step(start: Vector3, end: Vector3, other: Vector3) -> bool:
+	var gap := end.distance_squared_to(other)
+	var radius: float = SPACING[kind]
+	return gap < radius * radius and gap < start.distance_squared_to(other)
+
+
 func advance(
 	goal: Vector3, speed: float, delta: float, boundary: float, obstacles: Array[Rect2]
 ) -> void:
@@ -184,6 +193,8 @@ func advance(
 	for axis: int in [0, 2]:
 		var next := position
 		next[axis] += step[axis]
+		if boundary > 0 and blocks_step(position, next, state.position):
+			continue
 		if next.distance_to(state.base_position) < boundary:
 			continue
 		var blocked := false
@@ -217,10 +228,10 @@ func tick(delta: float, obstacles: Array[Rect2]) -> int:
 	recovery -= delta
 	var distance := hero.distance_to(position)
 	var safe := state.safe() or state.driving
-	if not safe and distance < 1.08 and windup <= 0:
+	if not safe and distance < SPACING[kind] and windup <= 0:
 		var old := rotation.y
 		var escape := (position - hero).normalized() if distance > .01 else -basis.z
-		advance(hero + escape * 1.14, 6, delta, state.radius() + .72, obstacles)
+		advance(hero + escape * SPACING[kind], 6, delta, state.radius() + .72, obstacles)
 		rotation.y = old
 	var hunting := not safe and distance < (11.5 if night else 8.0)
 	var limit := 0.0 if state.driving else state.radius() + .72

@@ -1,5 +1,6 @@
 extends Node3D
 
+const Monster := preload("res://scripts/monster.gd")
 const State := preload("res://scripts/save_system.gd")
 const SENSITIVITY := .00245
 const EYE := 1.66
@@ -41,7 +42,9 @@ func expend(amount: float) -> bool:
 	return true
 
 
-func move(delta: float, obstacles: Array[Rect2], springs: bool, runners: bool) -> bool:
+func move(
+	delta: float, obstacles: Array[Rect2], springs: bool, runners: bool, monsters: Array[Monster]
+) -> bool:
 	var input := local_input()
 	var started := cooldown <= 0 and Input.is_key_pressed(KEY_SPACE) and expend(18)
 	if started:
@@ -69,6 +72,11 @@ func move(delta: float, obstacles: Array[Rect2], springs: bool, runners: bool) -
 			if rect.has_point(Vector2(target.x, target.z)):
 				clear = false
 				break
+		if clear and target != position:
+			for foe: Monster in monsters:
+				if foe.blocks_step(position, target, foe.position):
+					clear = false
+					break
 		if clear:
 			position = target
 	var travelled := start.distance_to(position) if roll <= 0 else 0.0

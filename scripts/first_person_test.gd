@@ -20,7 +20,8 @@ func _initialize() -> void:
 	test_view()
 	test_shield()
 	test_harvest()
-	if passed != 3:
+	test_spacing()
+	if passed != 4:
 		await game.quit_game()
 		quit(1)
 		return
@@ -56,6 +57,27 @@ func test_view() -> void:
 	assert(game.camera.position.y > 2.0 and not game.caravan.body.visible)
 	game.toggle_caravan()
 	assert(not game.hands.dashboard.visible and game.hands.grip.visible)
+	passed += 1
+
+
+func test_spacing() -> void:
+	var boar := game.field.monsters.back() as Game.World.Monster
+	assert(boar.kind == boar.BOAR)
+	boar.position = state.position + Vector3.RIGHT * 4
+	boar.prepare(state.position)
+	var hit := 0
+	for i: int in 60:
+		hit += boar.tick(1.0 / 60.0, game.field.obstacles)
+	assert(hit == 32 and boar.position.distance_to(state.position) >= 1.84)
+	var hero := game.player
+	var start := hero.position
+	hero.roll = .2
+	hero.direction = Vector3.RIGHT
+	hero.move(.016, game.obstacles, false, false, game.field.monsters)
+	assert(hero.position == start)
+	hero.direction = Vector3.LEFT
+	hero.move(.016, game.obstacles, false, false, game.field.monsters)
+	assert(hero.position.x < start.x)
 	passed += 1
 
 
@@ -124,7 +146,7 @@ func test_shield() -> void:
 	fight.heavy_delay = 0
 	fight.begin_heavy()
 	assert(fight.charge == 0)
-	hero.move(2, game.obstacles, false, false)
+	hero.move(2, game.obstacles, false, false, game.field.monsters)
 	assert(hero.stamina >= 32)
 	var before := hero.stamina
 	fight.begin_heavy()

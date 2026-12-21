@@ -202,7 +202,8 @@ func _physics_process(delta: float) -> void:
 		delta,
 		obstacles,
 		Radio.SPRINGS in state.radio.learned,
-		state.atlas.equipped == Atlas.DRY_WELLS
+		state.atlas.equipped == Atlas.DRY_WELLS,
+		field.monsters
 	):
 		combat.dodge(state.position)
 	state.position = player.position

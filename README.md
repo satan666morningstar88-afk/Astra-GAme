@@ -59,7 +59,7 @@ Your first relic equips automatically. Open **B → Relics** to switch. Selectin
 
 Aim with the crosshair. Land three light attacks in a row for a double-damage finisher that stuns. **Shift + left click** winds up a wider sweep that deals 2.5 times base damage and knocks enemies back. A light attack gathers the closest supply in reach if it misses all enemies.
 
-**Defense** — Face the attacker and hold **right click** to absorb most of a hit. Click left while guarding to interrupt a nearby enemy with the buckler. Blocks cost stamina based on the incoming hit. If you run short, the hit breaks your guard. A dodge costs 18 stamina, a bash 23 and a heavy sweep 32. Lower your shield to recover faster.
+**Defense** — Face the attacker and hold **right click** to absorb most of a hit. Click left while guarding to interrupt a nearby enemy with the buckler. Blocks cost stamina based on the incoming hit. If you run short, the hit breaks your guard. A dodge costs 18 stamina, a bash 23 and a heavy sweep 32. Lower your shield to recover faster. Monsters block your path, so dodge sideways or back to make room for a counter.
 
 **Timing** — Hounds lunge, Blighted spit acid and iron brutes slam the ground. The bar under the compass fills as the enemy prepares an attack. Arcs around the crosshair point toward attackers and turn gold in the last 0.21 seconds. Raise the shield then to parry a frontal hit, or press **Space** in the danger area to dodge. Either move resets your heavy attack and adds one weapon hit’s worth of damage to your next strike within two seconds. A parry also stuns the attacker and restores 14 stamina. Release the shield to counterattack.
 
